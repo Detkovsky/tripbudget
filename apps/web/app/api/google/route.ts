@@ -42,6 +42,10 @@ export async function GET(req: Request) {
     listItems: probe(/<li[\s>]/g),
     ariaFlights: (html.match(/aria-label="[^"]*(?:flight|Leaves)[^"]{0,300}"/gi) ?? []).slice(0, 5),
     dataCallbacks: probe(/AF_initDataCallback/g),
-    sample: sp.get('raw') === '1' ? html.slice(0, 200000) : undefined,
+    find: sp.get('find')
+      ? [...html.matchAll(new RegExp(sp.get('find')!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].slice(0, 6).map((m) => html.slice(Math.max(0, m.index! - 300), m.index! + 500))
+      : undefined,
+    callbacks: sp.get('cb') === '1' ? [...html.matchAll(/AF_initDataCallback\(\{key: '([^']+)'[^]{0,80}?data:([^]{0,200})/g)].map((m) => `${m[1]} :: ${m[2]}`) : undefined,
+    words: ['Wizz', 'El Al', 'ITA', 'Nonstop', 'Rome', 'Tel Aviv', 'FCO', 'unusual traffic', 'g-recaptcha'].map((w) => [w, html.split(w).length - 1]),
   });
 }
