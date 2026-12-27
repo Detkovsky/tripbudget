@@ -10,7 +10,7 @@ type Tab = 'trip' | 'flights' | 'ret';
 const HASH: Record<Tab, string> = { trip: '', flights: 'flights', ret: 'return' };
 const fromHash = (h: string): Tab => (h === '#flights' ? 'flights' : h === '#return' ? 'ret' : 'trip');
 
-export default function App(props: { locale: Locale; countries: { iso2: string; name: string }[]; origins: { id: string; name: string }[] }) {
+export default function App(props: { locale: Locale; countries: { iso2: string; name: string }[]; origins: { id: string; iata: string; name: string }[] }) {
   const t = DICTS[props.locale];
   const [tab, setTab] = useState<Tab>('trip');
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESTINATIONS, ORIGINS, bestPassport, findReturns, parseParams, parseReturnParams, suggest, travelpayoutsProvider, estimateFlight } from '../src';
+import { DESTINATIONS, ORIGINS, bestPassport, findReturns, googleFlightsTfs, googleFlightsUrl, parseParams, parseReturnParams, suggest, travelpayoutsProvider, estimateFlight } from '../src';
 
 const base = parseParams({ budgetUsd: 6000, days: 8, origin: 'tlv', month: 4, adults: 2, children: 2, interests: ['nature', 'architecture'] }, new Date(2026, 11, 27));
 const d = (iso: string) => DESTINATIONS.find((x) => x.iso2 === iso)!;
@@ -169,5 +169,13 @@ describe('nearby dates', () => {
     ]);
     expect(r.options.map((o) => o.from.iata)).toEqual(['LCA']);
     expect(r.options[0].quote.dateShift).toBe(0);
+  });
+});
+
+describe('google flights links', () => {
+  it('encodes the search like the site does', () => {
+    // same bytes the server-side recon request used, which Google accepted as ROM → TLV, 22 Apr, non-stop
+    expect(googleFlightsTfs({ from: 'ROM', to: 'TLV', date: '2027-04-22', adults: 1, maxStops: 0 })).toBe('GhwSCjIwMjctMDQtMjIoAGoFEgNST01yBRIDVExWQAFIAZgBAg==');
+    expect(googleFlightsUrl({ from: 'ROM', to: 'TLV', date: '2027-04-22', adults: 1 }, 'ru')).toMatch(/^https:\/\/www\.google\.com\/travel\/flights\?tfs=.+&hl=ru&curr=USD$/);
   });
 });

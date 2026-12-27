@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { INTERESTS, type ExcludeReason, type Interest, type Locale, type Passport, type PlanMode, type SuggestResult, type Suggestion } from '@tripbudget/core';
+import { INTERESTS, googleFlightsUrl, type ExcludeReason, type Interest, type Locale, type Passport, type PlanMode, type SuggestResult, type Suggestion } from '@tripbudget/core';
 import { DICTS } from '@/lib/i18n';
 
 type Form = {
@@ -53,7 +53,7 @@ export default function Planner({
   mode: PlanMode;
   locale: Locale;
   countries: { iso2: string; name: string }[];
-  origins: { id: string; name: string }[];
+  origins: { id: string; iata: string; name: string }[];
 }) {
   const t = DICTS[locale];
   const flightsOnly = mode === 'flights';
@@ -73,6 +73,7 @@ export default function Planner({
     visaTolerance: 1,
     onlyNew: true,
   }));
+  const originIata = origins.find((o) => o.id === form.origin)?.iata ?? 'TLV';
   const [visited, setVisited] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [result, setResult] = useState<SuggestResult | null>(null);
@@ -180,10 +181,27 @@ export default function Planner({
           <i style={{ ['--w' as string]: `${Math.round(s.score * 100)}%` }} />
           {Math.round(s.score * 100)}%
         </div>
-        {s.flight.bookingUrl && (
-          <a className="cta" href={s.flight.bookingUrl} target="_blank" rel="noopener sponsored">
-            {t.book}
-          </a>
+        {(s.flight.bookingUrl || s.flight.departDate) && (
+          <div className="links">
+            {s.flight.bookingUrl && (
+              <a className="cta" href={s.flight.bookingUrl} target="_blank" rel="noopener sponsored">
+                {t.book}
+              </a>
+            )}
+            {s.flight.departDate && (
+              <a
+                className="gf"
+                target="_blank"
+                rel="noopener"
+                href={googleFlightsUrl(
+                  { from: originIata, to: d.iata, date: s.flight.departDate, returnDate: s.flight.returnDate, adults: form.adults, children: form.children, infants: form.infants, maxStops: form.maxStops === 0 ? 0 : undefined },
+                  locale,
+                )}
+              >
+                Google Flights
+              </a>
+            )}
+          </div>
         )}
       </article>
     );

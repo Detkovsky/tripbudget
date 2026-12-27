@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   const countries = [...new Map(DESTINATIONS.map((d) => [d.iso2, d.country[locale]])).entries()]
     .map(([iso2, name]) => ({ iso2, name }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
-  const origins = ORIGINS.map((o) => ({ id: o.id, name: o.name[locale] }));
+  const origins = ORIGINS.map((o) => ({ id: o.id, iata: o.iata, name: o.name[locale] }));
 
   return (
     <>

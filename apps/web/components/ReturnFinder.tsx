@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Locale, ReturnResult } from '@tripbudget/core';
+import { googleFlightsUrl, type Locale, type ReturnResult } from '@tripbudget/core';
 import { DICTS } from '@/lib/i18n';
 
 type Form = { to: string; date: string; directOnly: boolean; adults: number; children: number; infants: number };
@@ -9,7 +9,7 @@ const KEY = 'tb-return-v1';
 const pad = (n: number) => String(n).padStart(2, '0');
 const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-export default function ReturnFinder({ locale, origins }: { locale: Locale; origins: { id: string; name: string }[] }) {
+export default function ReturnFinder({ locale, origins }: { locale: Locale; origins: { id: string; iata: string; name: string }[] }) {
   const t = DICTS[locale];
   const tag = locale === 'ru' ? 'ru-RU' : 'en-GB';
   const usd = (n: number) => '$' + Math.round(n).toLocaleString(tag);
@@ -60,7 +60,9 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const num = (k: 'adults' | 'children' | 'infants') => (e: React.ChangeEvent<HTMLInputElement>) => set(k, Math.max(0, Number(e.target.value) || 0));
-  const homeName = origins.find((o) => o.id === form.to)?.name ?? '';
+  const home = origins.find((o) => o.id === form.to);
+  const homeName = home?.name ?? '';
+  const homeIata = home?.iata ?? 'TLV';
   const dateLabel = new Date(form.date + 'T12:00:00').toLocaleDateString(tag, { day: 'numeric', month: 'long', weekday: 'short' });
   const time = (iso?: string) => (iso && iso.length >= 16 ? iso.slice(11, 16) : '');
   const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(tag, { day: 'numeric', month: 'short' });
@@ -148,11 +150,24 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
                     {usd(o.quote.price)} {t.perAdult}
                   </span>
                 </div>
-                {o.quote.bookingUrl && (
-                  <a className="cta sm" href={o.quote.bookingUrl} target="_blank" rel="noopener sponsored">
-                    {t.book}
+                <div className="links">
+                  {o.quote.bookingUrl && (
+                    <a className="cta sm" href={o.quote.bookingUrl} target="_blank" rel="noopener sponsored">
+                      {t.book}
+                    </a>
+                  )}
+                  <a
+                    className="gf"
+                    target="_blank"
+                    rel="noopener"
+                    href={googleFlightsUrl(
+                      { from: o.from.iata, to: homeIata, date: o.quote.date ?? form.date, adults: form.adults, children: form.children, infants: form.infants, maxStops: form.directOnly ? 0 : undefined },
+                      locale,
+                    )}
+                  >
+                    Google Flights
                   </a>
-                )}
+                </div>
               </li>
             ))}
           </ol>
