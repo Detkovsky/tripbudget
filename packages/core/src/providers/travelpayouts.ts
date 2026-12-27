@@ -1,4 +1,4 @@
-import type { FlightProvider, FlightQuote } from '../types';
+import type { FlightProvider, FlightQuote, OneWayQuote } from '../types';
 
 export interface TravelpayoutsOptions {
   token: string;
@@ -70,6 +70,44 @@ export function travelpayoutsProvider(opts: TravelpayoutsOptions): FlightProvide
         quote.bookingUrl = url.toString();
       }
       return quote;
+    },
+
+    async oneWay(fromIata, toIata, date, directOnly) {
+      const q = new URLSearchParams({
+        origin: fromIata,
+        destination: toIata,
+        departure_at: date,
+        one_way: 'true',
+        direct: directOnly ? 'true' : 'false',
+        sorting: 'price',
+        currency: opts.currency ?? 'usd',
+        limit: '1',
+      });
+      let res: Response;
+      try {
+        res = await f(`${base}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'X-Access-Token': opts.token } });
+      } catch {
+        return null;
+      }
+      if (!res.ok) return null;
+      const body = (await res.json().catch(() => null)) as { data?: (TpTicket & { airline?: string; flight_number?: string | number; duration_to?: number; duration?: number })[] } | null;
+      const t = (body?.data ?? []).filter((x) => typeof x.price === 'number' && x.price > 0 && (!directOnly || !x.transfers)).sort((a, b) => a.price - b.price)[0];
+      if (!t) return null;
+      const out: OneWayQuote = {
+        price: Math.round(t.price),
+        stops: t.transfers ?? 0,
+        source: 'travelpayouts',
+        departAt: t.departure_at,
+        airline: t.airline,
+        flightNumber: t.flight_number != null ? String(t.flight_number) : undefined,
+        durationMin: t.duration_to ?? t.duration,
+      };
+      if (t.link) {
+        const url = new URL(t.link, 'https://www.aviasales.com');
+        if (opts.marker) url.searchParams.set('marker', opts.marker);
+        out.bookingUrl = url.toString();
+      }
+      return out;
     },
   };
 }

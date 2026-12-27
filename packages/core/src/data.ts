@@ -1,4 +1,4 @@
-import type { Destination, Interest, Origin, Passport, Region, VisaLevel } from './types';
+import type { Destination, Interest, Localized, Origin, Passport, Region, VisaLevel } from './types';
 
 export const ORIGINS: Origin[] = [
   { id: 'tlv', iata: 'TLV', name: { ru: 'Тель-Авив', en: 'Tel Aviv' }, lat: 32.0, lon: 34.9 },
@@ -85,3 +85,34 @@ export const DESTINATIONS: Destination[] = ROWS.map((r) => ({
 }));
 
 export const findOrigin = (id: string) => ORIGINS.find((o) => o.id === id);
+
+/** City served by each IATA code in the data, for flight listings */
+export const CITIES: Record<string, Localized> = Object.fromEntries(
+  ([
+    ['TBS', 'Тбилиси', 'Tbilisi'], ['EVN', 'Ереван', 'Yerevan'], ['IST', 'Стамбул', 'Istanbul'], ['PFO', 'Пафос', 'Paphos'],
+    ['HER', 'Ираклион', 'Heraklion'], ['ROM', 'Рим', 'Rome'], ['BCN', 'Барселона', 'Barcelona'], ['LIS', 'Лиссабон', 'Lisbon'],
+    ['PAR', 'Париж', 'Paris'], ['AMS', 'Амстердам', 'Amsterdam'], ['MUC', 'Мюнхен', 'Munich'], ['PRG', 'Прага', 'Prague'],
+    ['BUD', 'Будапешт', 'Budapest'], ['VIE', 'Вена', 'Vienna'], ['ZRH', 'Цюрих', 'Zurich'], ['SPU', 'Сплит', 'Split'],
+    ['TIV', 'Тиват', 'Tivat'], ['BEG', 'Белград', 'Belgrade'], ['EDI', 'Эдинбург', 'Edinburgh'], ['DUB', 'Дублин', 'Dublin'],
+    ['BGO', 'Берген', 'Bergen'], ['REK', 'Рейкьявик', 'Reykjavik'], ['CAI', 'Каир', 'Cairo'], ['AMM', 'Амман', 'Amman'],
+    ['DXB', 'Дубай', 'Dubai'], ['RAK', 'Марракеш', 'Marrakesh'], ['TAS', 'Ташкент', 'Tashkent'], ['DEL', 'Дели', 'Delhi'],
+    ['CMB', 'Коломбо', 'Colombo'], ['BKK', 'Бангкок', 'Bangkok'], ['HAN', 'Ханой', 'Hanoi'], ['TYO', 'Токио', 'Tokyo'],
+    ['SEL', 'Сеул', 'Seoul'], ['DPS', 'Денпасар', 'Denpasar'], ['MLE', 'Мале', 'Malé'], ['MNL', 'Манила', 'Manila'],
+    ['JRO', 'Килиманджаро', 'Kilimanjaro'], ['NBO', 'Найроби', 'Nairobi'], ['CPT', 'Кейптаун', 'Cape Town'],
+    ['LAX', 'Лос-Анджелес', 'Los Angeles'], ['YYC', 'Калгари', 'Calgary'], ['CUN', 'Канкун', 'Cancún'], ['SJO', 'Сан-Хосе', 'San José'],
+    ['CUZ', 'Куско', 'Cusco'], ['BUE', 'Буэнос-Айрес', 'Buenos Aires'], ['RIO', 'Рио-де-Жанейро', 'Rio de Janeiro'],
+    ['SYD', 'Сидней', 'Sydney'], ['AKL', 'Окленд', 'Auckland'],
+    ['TLV', 'Тель-Авив', 'Tel Aviv'], ['MOW', 'Москва', 'Moscow'], ['LED', 'Санкт-Петербург', 'Saint Petersburg'], ['LON', 'Лондон', 'London'], ['BER', 'Берлин', 'Berlin'],
+  ] as const).map(([k, ru, en]) => [k, { ru, en }]),
+);
+
+/** Departure points considered when looking for a flight back */
+export interface Place { iata: string; lat: number; lon: number; iso2: string; country: Localized; region: Region; remote: number; restricted?: boolean }
+export const PLACES: Place[] = [
+  ...DESTINATIONS.map((d) => ({ iata: d.iata, lat: d.lat, lon: d.lon, iso2: d.iso2, country: d.country, region: d.region, remote: d.remote })),
+  { iata: 'MOW', lat: 55.75, lon: 37.6, iso2: 'RU', country: { ru: 'Россия', en: 'Russia' }, region: 'eu', remote: 0, restricted: true },
+  { iata: 'LED', lat: 59.9, lon: 30.3, iso2: 'RU', country: { ru: 'Россия', en: 'Russia' }, region: 'eu', remote: 0, restricted: true },
+  { iata: 'LON', lat: 51.5, lon: -0.1, iso2: 'GB', country: { ru: 'Великобритания', en: 'United Kingdom' }, region: 'eu', remote: 0 },
+  { iata: 'BER', lat: 52.5, lon: 13.4, iso2: 'DE', country: { ru: 'Германия', en: 'Germany' }, region: 'eu', remote: 0 },
+  { iata: 'TLV', lat: 32.0, lon: 34.9, iso2: 'IL', country: { ru: 'Израиль', en: 'Israel' }, region: 'me', remote: 0 },
+];

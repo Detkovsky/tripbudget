@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESTINATIONS, ORIGINS, bestPassport, parseParams, suggest, travelpayoutsProvider, estimateFlight } from '../src';
+import { DESTINATIONS, ORIGINS, bestPassport, findReturns, parseParams, parseReturnParams, suggest, travelpayoutsProvider, estimateFlight } from '../src';
 
 const base = parseParams({ budgetUsd: 6000, days: 8, origin: 'tlv', month: 4, adults: 2, children: 2, interests: ['nature', 'architecture'] }, new Date(2026, 11, 27));
 const d = (iso: string) => DESTINATIONS.find((x) => x.iso2 === iso)!;
@@ -90,5 +90,45 @@ describe('travelpayouts provider', () => {
       const r = await suggest({ ...base, budgetUsd: 100000 }, p, [d('IT')]);
       expect(r.fits[0].flight.source).toBe('estimate');
     }
+  });
+});
+
+describe('flights-only mode', () => {
+  it('counts airfare only', async () => {
+    const r = await suggest({ ...base, mode: 'flights', budgetUsd: 100000 });
+    for (const s of r.fits) {
+      expect(s.localUsd).toBe(0);
+      expect(s.totalUsd).toBe(s.flightsUsd);
+    }
+  });
+});
+
+describe('return flights', () => {
+  const today = new Date(2026, 11, 27);
+  it('lists direct flights home, cheapest first, never from home itself', async () => {
+    const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-03-10', adults: 2 }, today));
+    expect(r.options.length).toBeGreaterThan(5);
+    expect(r.options.some((o) => o.from.iata === 'TLV')).toBe(false);
+    for (const o of r.options) expect(o.quote.stops).toBe(0);
+    const totals = r.options.map((o) => o.totalUsd);
+    expect([...totals].sort((a, b) => a - b)).toEqual(totals);
+  });
+  it('sanitises dates in the past', () => {
+    expect(parseReturnParams({ date: '2020-01-01' }, today).date).toBe('2026-12-27');
+  });
+  it('uses live one-way fares when the provider has them', async () => {
+    const provider = travelpayoutsProvider({
+      token: 't',
+      marker: '626420',
+      fetchImpl: (async (url: string) => ({
+        ok: true,
+        json: async () => (String(url).includes('origin=ATH') || !String(url).includes('origin=ROM') ? { data: [] } : { data: [{ price: 99, transfers: 0, airline: 'LY', flight_number: 382, departure_at: '2027-03-10T11:20:00+01:00', link: '/search/ROM1003TLV1' }] }),
+      })) as unknown as typeof fetch,
+    });
+    const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-03-10' }, today), provider);
+    const rome = r.options.find((o) => o.from.iata === 'ROM')!;
+    expect(rome.quote).toMatchObject({ price: 99, source: 'travelpayouts', airline: 'LY', flightNumber: '382' });
+    expect(rome.quote.bookingUrl).toContain('marker=626420');
+    expect(r.priceSource).toBe('mixed');
   });
 });

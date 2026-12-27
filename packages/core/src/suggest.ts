@@ -35,11 +35,11 @@ export function interestScore(dest: Destination, p: SearchParams): number {
 
 export function costs(dest: Destination, flight: FlightQuote, p: SearchParams) {
   const flightsUsd = flight.pricePerAdult * (p.adults + CHILD_FARE * p.children + INFANT_FARE * p.infants);
-  const localUsd = p.days * dest.dailyUsd * (p.adults + CHILD_SPEND * p.children + INFANT_SPEND * p.infants);
+  const localUsd = p.mode === 'flights' ? 0 : p.days * dest.dailyUsd * (p.adults + CHILD_SPEND * p.children + INFANT_SPEND * p.infants);
   return { flightsUsd: Math.round(flightsUsd), localUsd: Math.round(localUsd), totalUsd: Math.round(flightsUsd + localUsd) };
 }
 
-async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
   await Promise.all(
@@ -91,7 +91,9 @@ export async function suggest(
     const isVisited = visited.has(d.iso2);
     const seasonScore = (d.season[p.month] ?? 1) / 2;
     const kids = p.children + p.infants > 0 ? d.kidFriendly / 3 : 1;
-    const budgetFit = c.totalUsd <= p.budgetUsd ? 0.55 + (0.45 * c.totalUsd) / p.budgetUsd : 0.2;
+    // a whole trip should use the budget well; for flights only, cheaper is simply better
+    const share = c.totalUsd / p.budgetUsd;
+    const budgetFit = share > 1 ? 0.2 : p.mode === 'flights' ? 1 - 0.6 * share : 0.55 + 0.45 * share;
     const score = 0.45 * interestScore(d, p) + 0.15 * seasonScore + 0.1 * kids + 0.1 * (isVisited ? 0 : 1) + 0.2 * budgetFit;
     return {
       destination: d,

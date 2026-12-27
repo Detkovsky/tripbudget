@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { DESTINATIONS, ORIGINS } from '@tripbudget/core';
 import { DICTS, LOCALES, isLocale } from '@/lib/i18n';
-import Planner from '@/components/Planner';
+import App from '@/components/App';
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -43,7 +43,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
             <p>{t.lead}</p>
           </div>
         </header>
-        <Planner locale={locale} countries={countries} origins={origins} />
+        <App locale={locale} countries={countries} origins={origins} />
     </>
   );
 }

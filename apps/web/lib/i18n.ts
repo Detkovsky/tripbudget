@@ -51,6 +51,24 @@ type Dict = {
   noteLive: string;
   party: (a: number, c: number, i: number, d: number, m: string) => string;
   error: string;
+  tabs: { trip: string; flights: string; ret: string };
+  budgetFlights: string;
+  daysFlights: string;
+  flightsLead: string;
+  perAdult: string;
+  retTo: string;
+  retDate: string;
+  retDirect: string;
+  retTitle: (city: string, date: string) => string;
+  retNone: string;
+  retFrom: string;
+  retDepart: string;
+  retAirline: string;
+  retTotal: string;
+  retEstimate: string;
+  retLive: string;
+  retLead: string;
+  retPassengers: string;
 };
 
 const ru: Dict = {
@@ -101,6 +119,24 @@ const ru: Dict = {
   noteLive: 'Цены на перелёты взяты из кэша Aviasales и могут измениться; расходы на месте — средние по направлению.',
   party: (a, c, i, d, m) => `${a} взр.${c ? ` · ${c} дет.` : ''}${i ? ` · ${i} млад.` : ''} · ${d} дн. · ${m.toLowerCase()}`,
   error: 'Не удалось посчитать. Попробуйте ещё раз.',
+  tabs: { trip: 'Поездка целиком', flights: 'Только билеты', ret: 'Обратный билет' },
+  budgetFlights: 'Бюджет на билеты, $',
+  daysFlights: 'Дней между рейсами',
+  flightsLead: 'Считаем только перелёт туда и обратно на всех, без расходов на месте.',
+  perAdult: 'за взрослого',
+  retTo: 'Куда возвращаемся',
+  retDate: 'Дата вылета',
+  retDirect: 'Только прямые рейсы',
+  retTitle: (c, d) => `Рейсы в ${c} на ${d}`,
+  retNone: 'На эту дату ничего не нашлось. Попробуйте соседний день или разрешите пересадки.',
+  retFrom: 'Откуда',
+  retDepart: 'Вылет',
+  retAirline: 'Рейс',
+  retTotal: 'На всех',
+  retEstimate: 'Пока без подключения к ценам Aviasales: цены оценены по расстоянию, рейсы и время появятся после подключения.',
+  retLive: 'Самые дешёвые билеты на эту дату из кэша Aviasales за последние 48 часов; цена может измениться.',
+  retLead: 'Выберите город, куда возвращаетесь, и дату. Покажем самые дешёвые рейсы туда из всех направлений, отсортированные по цене.',
+  retPassengers: 'Пассажиры',
 };
 
 const en: Dict = {
@@ -151,6 +187,24 @@ const en: Dict = {
   noteLive: 'Flight prices come from Aviasales’ cache and may change; ground costs are destination averages.',
   party: (a, c, i, d, m) => `${a} adult${a === 1 ? '' : 's'}${c ? ` · ${c} kid${c === 1 ? '' : 's'}` : ''}${i ? ` · ${i} infant${i === 1 ? '' : 's'}` : ''} · ${d} days · ${m}`,
   error: 'Couldn’t calculate. Please try again.',
+  tabs: { trip: 'Whole trip', flights: 'Flights only', ret: 'Flight back' },
+  budgetFlights: 'Flight budget, $',
+  daysFlights: 'Days between flights',
+  flightsLead: 'Round-trip airfare for everyone, nothing on the ground.',
+  perAdult: 'per adult',
+  retTo: 'Flying back to',
+  retDate: 'Departure date',
+  retDirect: 'Direct flights only',
+  retTitle: (c, d) => `Flights to ${c} on ${d}`,
+  retNone: 'Nothing found for this date. Try a nearby day or allow connections.',
+  retFrom: 'From',
+  retDepart: 'Departs',
+  retAirline: 'Flight',
+  retTotal: 'Everyone',
+  retEstimate: 'Not yet connected to Aviasales prices: fares are distance estimates; flights and times appear once connected.',
+  retLive: 'Cheapest fares for this date from Aviasales’ cache of the last 48 hours; prices may change.',
+  retLead: 'Pick the city you’re flying back to and a date. We list the cheapest flights there from every destination, cheapest first.',
+  retPassengers: 'Passengers',
 };
 
 export const DICTS: Record<Locale, Dict> = { ru, en };

@@ -46,7 +46,11 @@ export interface Origin {
   restricted?: boolean;
 }
 
+/** trip — flights plus spending on the ground; flights — round-trip airfare only */
+export type PlanMode = 'trip' | 'flights';
+
 export interface SearchParams {
+  mode: PlanMode;
   budgetUsd: number;
   days: number;
   origin: string;
@@ -79,9 +83,48 @@ export interface FlightQuote {
   returnDate?: string;
 }
 
+export interface OneWayQuote {
+  /** one adult, USD */
+  price: number;
+  stops: number;
+  source: 'estimate' | 'travelpayouts';
+  /** ISO date-time of departure, when known */
+  departAt?: string;
+  airline?: string;
+  flightNumber?: string;
+  durationMin?: number;
+  bookingUrl?: string;
+}
+
 export interface FlightProvider {
   name: string;
   quote(origin: Origin, dest: Destination, params: SearchParams, estimate: FlightQuote): Promise<FlightQuote | null>;
+  /** cheapest one-way fare on a specific date (YYYY-MM-DD); null when the provider has nothing */
+  oneWay?(fromIata: string, toIata: string, date: string, directOnly: boolean): Promise<OneWayQuote | null>;
+}
+
+export interface ReturnParams {
+  /** origin id from ORIGINS: where the traveller flies back to */
+  to: string;
+  /** YYYY-MM-DD */
+  date: string;
+  directOnly: boolean;
+  adults: number;
+  children: number;
+  infants: number;
+}
+
+export interface ReturnOption {
+  /** where the flight leaves from */
+  from: { iata: string; city: Localized; country: Localized; iso2: string };
+  quote: OneWayQuote;
+  /** whole party, USD */
+  totalUsd: number;
+}
+
+export interface ReturnResult {
+  options: ReturnOption[];
+  priceSource: 'estimate' | 'travelpayouts' | 'mixed';
 }
 
 export interface Suggestion {

@@ -15,6 +15,7 @@ export function parseParams(raw: Record<string, unknown>, today = new Date()): S
   const passports = arr(raw.passports).filter((x): x is Passport => (PASSPORTS as readonly string[]).includes(x));
   const origin = String(raw.origin ?? 'tlv');
   return {
+    mode: raw.mode === 'flights' ? 'flights' : 'trip',
     budgetUsd: int(raw.budgetUsd, 100, 1_000_000, 5000),
     days: int(raw.days, 1, 60, 8),
     origin: ORIGINS.some((o) => o.id === origin) ? origin : 'tlv',

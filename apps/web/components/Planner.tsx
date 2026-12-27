@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { INTERESTS, type ExcludeReason, type Interest, type Locale, type Passport, type SuggestResult, type Suggestion } from '@tripbudget/core';
+import { INTERESTS, type ExcludeReason, type Interest, type Locale, type Passport, type PlanMode, type SuggestResult, type Suggestion } from '@tripbudget/core';
 import { DICTS } from '@/lib/i18n';
 
 type Form = {
@@ -48,12 +48,15 @@ export default function Planner({
   locale,
   countries,
   origins,
+  mode,
 }: {
+  mode: PlanMode;
   locale: Locale;
   countries: { iso2: string; name: string }[];
   origins: { id: string; name: string }[];
 }) {
   const t = DICTS[locale];
+  const flightsOnly = mode === 'flights';
   const usd = (n: number) => '$' + Math.round(n).toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US');
 
   const [form, setForm] = useState<Form>(() => ({
@@ -94,7 +97,7 @@ export default function Planner({
         const res = await fetch('/api/suggest', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ...form, visited }),
+          body: JSON.stringify({ ...form, visited, mode }),
         });
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as SuggestResult;
@@ -109,7 +112,7 @@ export default function Planner({
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [form, visited, ready]);
+  }, [form, visited, ready, mode]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const num = (k: 'budgetUsd' | 'days' | 'adults' | 'children' | 'infants') => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -136,11 +139,12 @@ export default function Planner({
         <div className="price">
           <b>{usd(s.totalUsd)}</b>
           <small>
+            {flightsOnly && `${usd(s.flight.pricePerAdult)} ${t.perAdult} · `}
             {t.total}
             {s.cheaperWithStops ? `, ${t.cheaper}` : ''}
           </small>
         </div>
-        <div>
+        {!flightsOnly && <div>
           <div className="bar">
             <i className="fl" style={{ width: `${w}%` }} />
             <i className="lo" style={{ width: `${100 - w}%` }} />
@@ -153,7 +157,7 @@ export default function Planner({
               {t.onSite} <em>{usd(s.localUsd)}</em>
             </span>
           </div>
-        </div>
+        </div>}
         <div className="tags">
           {s.matched.map((k) => (
             <span key={k}>{t.interests[k].split(' ')[0]}</span>
@@ -186,16 +190,15 @@ export default function Planner({
   }
 
   return (
-    <div className="band">
       <main className="wrap grid">
         <form onSubmit={(e) => e.preventDefault()} noValidate>
           <div className="row2">
             <label className="f">
-              {t.budget}
+              {flightsOnly ? t.budgetFlights : t.budget}
               <input id="budget" type="number" min={300} step={100} inputMode="numeric" value={form.budgetUsd} onChange={num('budgetUsd')} />
             </label>
             <label className="f">
-              {t.days}
+              {flightsOnly ? t.daysFlights : t.days}
               <input id="days" type="number" min={2} max={30} inputMode="numeric" value={form.days} onChange={num('days')} />
             </label>
           </div>
@@ -328,12 +331,12 @@ export default function Planner({
           )}
           {result && (
             <p className="note">
+              {flightsOnly && `${t.flightsLead} `}
               {excludedText}
               {result.priceSource === 'estimate' ? t.noteEstimate : t.noteLive}
             </p>
           )}
         </section>
       </main>
-    </div>
   );
 }
