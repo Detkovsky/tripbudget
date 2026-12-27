@@ -1,10 +1,16 @@
-import { findReturns, parseReturnParams } from '@tripbudget/core';
+import { findOrigin, findReturns, parseReturnParams } from '@tripbudget/core';
+import { airlineName, departuresFor } from '@/lib/directory';
 import { provider } from '@/lib/provider';
+
+export const maxDuration = 60;
 
 async function run(raw: Record<string, unknown>) {
   const params = parseReturnParams(raw);
-  const result = await findReturns(params, provider());
-  return Response.json({ params, ...result });
+  const home = findOrigin(params.to)!;
+  const departures = await departuresFor(home.iata, params.directOnly);
+  const result = await findReturns(params, provider(), departures);
+  for (const o of result.options) o.airlineName = await airlineName(o.quote.airline);
+  return Response.json({ params, checked: departures.length, ...result });
 }
 
 export async function POST(req: Request) {

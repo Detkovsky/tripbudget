@@ -107,3 +107,4 @@ input[type=date] { width: 100%; min-height: 44px; border: 1px solid var(--line);
   .flights .fm { grid-column: 1; grid-row: 2; }
   .flights .cta { grid-column: 1 / -1; }
 }
+.shift { font-style: normal; color: var(--acc); font-size: 13px; font-weight: 700; }

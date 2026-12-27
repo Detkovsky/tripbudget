@@ -70,6 +70,8 @@ type Dict = {
   retLive: string;
   retLead: string;
   retPassengers: string;
+  retShift: (d: string) => string;
+  retChecked: (n: number) => string;
 };
 
 const ru: Dict = {
@@ -136,9 +138,11 @@ const ru: Dict = {
   retTotal: 'На всех',
   retUnavailable: 'Здесь показываем только реальные рейсы, а подключение к ценам Aviasales ещё не включено. Оценки по расстоянию тут не годятся: они «находят» рейсы, которых нет, например Амман или Каир → Тель-Авив.',
   stopsUnknown: 'маршрут не проверен',
-  retLive: 'Самые дешёвые билеты на эту дату из кэша Aviasales за последние 48 часов; цена может измениться.',
+  retLive: 'Самые дешёвые билеты из кэша Aviasales за последние дни; если на эту дату цены нет, показываем ближайшую в пределах ±3 дней. Цена может измениться.',
   retLead: 'Выберите город, куда возвращаетесь, и дату. Покажем самые дешёвые рейсы туда из всех направлений, отсортированные по цене.',
   retPassengers: 'Пассажиры',
+  retShift: (d) => `· ${d}, ближайшая дата`,
+  retChecked: (n) => `Проверено городов с рейсами сюда: ${n}.`,
 };
 
 const en: Dict = {
@@ -205,9 +209,11 @@ const en: Dict = {
   retTotal: 'Everyone',
   retUnavailable: 'This tab lists real flights only, and the Aviasales price feed isn’t connected yet. Distance estimates don’t work here: they “find” routes that don’t exist, such as Amman or Cairo → Tel Aviv.',
   stopsUnknown: 'route not verified',
-  retLive: 'Cheapest fares for this date from Aviasales’ cache of the last 48 hours; prices may change.',
+  retLive: 'Cheapest fares from Aviasales’ recent cache; when this date has none, we show the nearest within ±3 days. Prices may change.',
   retLead: 'Pick the city you’re flying back to and a date. We list the cheapest flights there from every destination, cheapest first.',
   retPassengers: 'Passengers',
+  retShift: (d) => `· ${d}, nearest date`,
+  retChecked: (n) => `Checked ${n} cities with flights here.`,
 };
 
 export const DICTS: Record<Locale, Dict> = { ru, en };

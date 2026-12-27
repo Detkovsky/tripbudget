@@ -90,6 +90,10 @@ export interface OneWayQuote {
   source: 'estimate' | 'travelpayouts';
   /** ISO date-time of departure, when known */
   departAt?: string;
+  /** YYYY-MM-DD of departure */
+  date?: string;
+  /** days between the found flight and the requested date (0 = exact date) */
+  dateShift?: number;
   airline?: string;
   flightNumber?: string;
   durationMin?: number;
@@ -114,9 +118,19 @@ export interface ReturnParams {
   infants: number;
 }
 
+/** a city flights can leave from */
+export interface DepartureCity {
+  iata: string;
+  city: Localized;
+  country: Localized;
+  iso2: string;
+}
+
 export interface ReturnOption {
   /** where the flight leaves from */
-  from: { iata: string; city: Localized; country: Localized; iso2: string };
+  from: DepartureCity;
+  /** airline name for quote.airline, when known */
+  airlineName?: string;
   quote: OneWayQuote;
   /** whole party, USD */
   totalUsd: number;

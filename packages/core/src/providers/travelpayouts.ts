@@ -10,6 +10,14 @@ export interface TravelpayoutsOptions {
   baseUrl?: string;
 }
 
+export const NEARBY_DAYS = 3;
+
+/** whole days from b to a, both YYYY-MM-DD */
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
+const shiftDate = (d: string, days: number) => new Date(Date.parse(d + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+
+type OneWayTicket = TpTicket & { airline?: string; flight_number?: string | number; duration_to?: number; duration?: number };
+
 interface TpTicket {
   price: number;
   transfers?: number;
@@ -73,31 +81,54 @@ export function travelpayoutsProvider(opts: TravelpayoutsOptions): FlightProvide
     },
 
     async oneWay(fromIata, toIata, date, directOnly) {
-      const q = new URLSearchParams({
-        origin: fromIata,
-        destination: toIata,
-        departure_at: date,
-        one_way: 'true',
-        direct: directOnly ? 'true' : 'false',
-        sorting: 'price',
-        currency: opts.currency ?? 'usd',
-        limit: '1',
-      });
-      let res: Response;
-      try {
-        res = await f(`${base}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'X-Access-Token': opts.token } });
-      } catch {
-        return null;
+      const fetchOne = async (departure: string): Promise<OneWayTicket | null> => {
+        const q = new URLSearchParams({
+          origin: fromIata,
+          destination: toIata,
+          departure_at: departure,
+          one_way: 'true',
+          direct: directOnly ? 'true' : 'false',
+          sorting: 'price',
+          currency: opts.currency ?? 'usd',
+          limit: '30',
+        });
+        let res: Response;
+        try {
+          res = await f(`${base}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'X-Access-Token': opts.token } });
+        } catch {
+          return null;
+        }
+        if (!res.ok) return null;
+        const body = (await res.json().catch(() => null)) as { data?: OneWayTicket[] } | null;
+        const ok = (body?.data ?? []).filter((x) => typeof x.price === 'number' && x.price > 0 && (!directOnly || !x.transfers));
+        if (departure.length === 10) return ok.sort((a, b) => a.price - b.price)[0] ?? null;
+        // month query: the closest day to the requested one within ±NEARBY_DAYS, cheapest on ties
+        const near = ok
+          .map((t) => ({ t, d: Math.abs(dayDiff(t.departure_at?.slice(0, 10) ?? '', date)) }))
+          .filter((x) => x.d <= NEARBY_DAYS)
+          .sort((a, b) => a.d - b.d || a.t.price - b.t.price)[0];
+        return near?.t ?? null;
+      };
+
+      // exact date first; if the cache has nothing, look at the same month (and the
+      // neighbouring one when the date is near a month edge) for a flight a few days off
+      let t = await fetchOne(date);
+      if (!t) {
+        const months = new Set([date.slice(0, 7), shiftDate(date, -NEARBY_DAYS).slice(0, 7), shiftDate(date, NEARBY_DAYS).slice(0, 7)]);
+        for (const m of months) {
+          const c = await fetchOne(m);
+          if (c && (!t || Math.abs(dayDiff(c.departure_at!.slice(0, 10), date)) < Math.abs(dayDiff(t.departure_at!.slice(0, 10), date)))) t = c;
+        }
       }
-      if (!res.ok) return null;
-      const body = (await res.json().catch(() => null)) as { data?: (TpTicket & { airline?: string; flight_number?: string | number; duration_to?: number; duration?: number })[] } | null;
-      const t = (body?.data ?? []).filter((x) => typeof x.price === 'number' && x.price > 0 && (!directOnly || !x.transfers)).sort((a, b) => a.price - b.price)[0];
       if (!t) return null;
+      const day = t.departure_at?.slice(0, 10);
       const out: OneWayQuote = {
         price: Math.round(t.price),
         stops: t.transfers ?? 0,
         source: 'travelpayouts',
         departAt: t.departure_at,
+        date: day,
+        dateShift: day ? dayDiff(day, date) : 0,
         airline: t.airline,
         flightNumber: t.flight_number != null ? String(t.flight_number) : undefined,
         durationMin: t.duration_to ?? t.duration,

@@ -136,3 +136,38 @@ describe('return flights', () => {
     expect(r.priceSource).toBe('travelpayouts');
   });
 });
+
+describe('nearby dates', () => {
+  it('falls back to the closest day within ±3 when the exact date is empty', async () => {
+    const provider = travelpayoutsProvider({
+      token: 't',
+      fetchImpl: (async (url: string) => ({
+        ok: true,
+        json: async () => {
+          const u = new URL(String(url));
+          if (u.searchParams.get('origin') !== 'ATH') return { data: [] };
+          if (u.searchParams.get('departure_at') === '2027-04-22') return { data: [] };
+          return { data: [
+            { price: 50, transfers: 0, departure_at: '2027-04-01T09:00:00+03:00' },
+            { price: 90, transfers: 0, departure_at: '2027-04-24T09:00:00+03:00' },
+            { price: 80, transfers: 0, departure_at: '2027-04-20T09:00:00+03:00' },
+          ] };
+        },
+      })) as unknown as typeof fetch,
+    });
+    const q = await provider.oneWay!('ATH', 'TLV', '2027-04-22', true);
+    expect(q).toMatchObject({ price: 80, date: '2027-04-20', dateShift: -2 });
+  });
+  it('checks a custom list of departure cities', async () => {
+    const provider = travelpayoutsProvider({
+      token: 't',
+      fetchImpl: (async (url: string) => ({ ok: true, json: async () => (String(url).includes('origin=LCA') ? { data: [{ price: 40, transfers: 0, departure_at: '2027-04-22T06:00:00+03:00' }] } : { data: [] }) })) as unknown as typeof fetch,
+    });
+    const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-04-22' }, new Date(2026, 11, 27)), provider, [
+      { iata: 'LCA', city: { ru: 'Ларнака', en: 'Larnaca' }, country: { ru: 'Кипр', en: 'Cyprus' }, iso2: 'CY' },
+      { iata: 'TLV', city: { ru: 'Тель-Авив', en: 'Tel Aviv' }, country: { ru: 'Израиль', en: 'Israel' }, iso2: 'IL' },
+    ]);
+    expect(r.options.map((o) => o.from.iata)).toEqual(['LCA']);
+    expect(r.options[0].quote.dateShift).toBe(0);
+  });
+});

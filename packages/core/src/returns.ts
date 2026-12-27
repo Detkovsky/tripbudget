@@ -1,6 +1,6 @@
 import { CITIES, PLACES, findOrigin } from './data';
 import { CHILD_FARE, INFANT_FARE, pool } from './suggest';
-import type { FlightProvider, ReturnParams, ReturnResult } from './types';
+import type { DepartureCity, FlightProvider, ReturnParams, ReturnResult } from './types';
 
 /**
  * "How do I get back?" — cheapest one-way flights on a given date from every known
@@ -10,19 +10,26 @@ import type { FlightProvider, ReturnParams, ReturnResult } from './types';
  * all (e.g. there are no flights from Amman or Cairo to Tel Aviv), so without a live
  * provider the result is empty and marked 'unavailable'.
  */
-export async function findReturns(p: ReturnParams, provider?: FlightProvider): Promise<ReturnResult> {
+export const DEFAULT_DEPARTURES: DepartureCity[] = PLACES.map((x) => ({ iata: x.iata, city: CITIES[x.iata] ?? { ru: x.iata, en: x.iata }, country: x.country, iso2: x.iso2 }));
+
+/**
+ * @param departures cities to check; pass the full list of cities with direct routes to
+ * the home city when available, otherwise the built-in destinations are used
+ */
+export async function findReturns(p: ReturnParams, provider?: FlightProvider, departures: DepartureCity[] = DEFAULT_DEPARTURES): Promise<ReturnResult> {
   const home = findOrigin(p.to);
   if (!home) throw new Error(`Unknown return point: ${p.to}`);
   if (!provider?.oneWay) return { options: [], priceSource: 'unavailable' };
   const oneWay = provider.oneWay.bind(provider);
   const party = p.adults + CHILD_FARE * p.children + INFANT_FARE * p.infants;
-  const places = PLACES.filter((x) => x.iata !== home.iata && !(home.iata === 'MOW' && x.iata === 'LED') && !(home.iata === 'LED' && x.iata === 'MOW'));
+  const seen = new Set<string>();
+  const places = departures.filter((x) => x.iata !== home.iata && !seen.has(x.iata) && (seen.add(x.iata), true));
 
   const options = await pool(places, 8, async (place) => {
     const quote = await oneWay(place.iata, home.iata, p.date, p.directOnly);
     if (!quote || (p.directOnly && quote.stops > 0)) return null;
     return {
-      from: { iata: place.iata, city: CITIES[place.iata] ?? { ru: place.iata, en: place.iata }, country: place.country, iso2: place.iso2 },
+      from: place,
       quote,
       totalUsd: Math.round(quote.price * party),
     };

@@ -20,7 +20,7 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
     return { to: 'tlv', date: localDate(d), directOnly: true, adults: 2, children: 0, infants: 0 };
   });
   const [ready, setReady] = useState(false);
-  const [result, setResult] = useState<ReturnResult | null>(null);
+  const [result, setResult] = useState<(ReturnResult & { checked?: number }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const req = useRef(0);
@@ -44,7 +44,7 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
       try {
         const res = await fetch('/api/return', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(form) });
         if (!res.ok) throw new Error(String(res.status));
-        const data = (await res.json()) as ReturnResult;
+        const data = (await res.json()) as ReturnResult & { checked?: number };
         if (id === req.current) {
           setResult(data);
           setError(false);
@@ -63,6 +63,7 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
   const homeName = origins.find((o) => o.id === form.to)?.name ?? '';
   const dateLabel = new Date(form.date + 'T12:00:00').toLocaleDateString(tag, { day: 'numeric', month: 'long', weekday: 'short' });
   const time = (iso?: string) => (iso && iso.length >= 16 ? iso.slice(11, 16) : '');
+  const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(tag, { day: 'numeric', month: 'short' });
   const dur = (m?: number) => (m ? `${Math.floor(m / 60)}:${pad(m % 60)}` : '');
 
   return (
@@ -126,11 +127,16 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
                   </span>
                 </div>
                 <div className="fm">
-                  {o.quote.departAt && <span>{time(o.quote.departAt)}</span>}
+                  {o.quote.departAt && (
+                    <span>
+                      {time(o.quote.departAt)}
+                      {o.quote.dateShift ? <em className="shift"> {t.retShift(shortDate(o.quote.date!))}</em> : null}
+                    </span>
+                  )}
                   {o.quote.airline && (
                     <span className="hint">
-                      {o.quote.airline}
-                      {o.quote.flightNumber ? ` ${o.quote.flightNumber}` : ''}
+                      {o.airlineName ?? o.quote.airline} {o.quote.airline}
+                      {o.quote.flightNumber ? `\u00a0${o.quote.flightNumber}` : ''}
                       {o.quote.durationMin ? ` · ${dur(o.quote.durationMin)}` : ''}
                     </span>
                   )}
@@ -151,7 +157,12 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
             ))}
           </ol>
         )}
-        {result?.priceSource === 'travelpayouts' && <p className="note">{t.retLive}</p>}
+        {result?.priceSource === 'travelpayouts' && (
+          <p className="note">
+            {result.checked ? `${t.retChecked(result.checked)} ` : ''}
+            {t.retLive}
+          </p>
+        )}
       </section>
     </main>
   );
