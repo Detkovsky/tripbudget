@@ -3,8 +3,8 @@ import { CHILD_FARE, INFANT_FARE, pool } from './suggest';
 import type { DepartureCity, FlightProvider, ReturnParams, ReturnResult } from './types';
 
 /**
- * "How do I get back?" — cheapest one-way flights on a given date from every known
- * departure point to the traveller's home city, cheapest first.
+ * One-way flights on a date between the home city and every other city, cheapest first:
+ * into the home city ("how do I get back?") or out of it ("where can I fly direct?").
  *
  * Only real fares are listed. A distance estimate can't tell whether a route is flown at
  * all (e.g. there are no flights from Amman or Cairo to Tel Aviv), so without a live
@@ -26,10 +26,20 @@ export async function findReturns(p: ReturnParams, provider?: FlightProvider, de
   const places = departures.filter((x) => x.iata !== home.iata && !seen.has(x.iata) && (seen.add(x.iata), true));
 
   const options = await pool(places, 8, async (place) => {
-    const quote = await oneWay(place.iata, home.iata, p.date, p.directOnly);
-    if (!quote || (p.directOnly && quote.stops > 0)) return null;
+    const legOk = (q: Awaited<ReturnType<typeof oneWay>>) => !!q && !(p.directOnly && q.stops > 0);
+    if (p.direction === 'both') {
+      const quote = await oneWay(home.iata, place.iata, p.date, p.directOnly);
+      if (!legOk(quote)) return null;
+      const back = await oneWay(place.iata, home.iata, p.returnDate ?? p.date, p.directOnly);
+      if (!legOk(back)) return null;
+      // a nearby-date fallback must not put the return before the outbound flight
+      if (quote!.date && back!.date && back!.date < quote!.date) return null;
+      return { city: place, quote: quote!, back: back!, totalUsd: Math.round((quote!.price + back!.price) * party) };
+    }
+    const quote = p.direction === 'from' ? await oneWay(home.iata, place.iata, p.date, p.directOnly) : await oneWay(place.iata, home.iata, p.date, p.directOnly);
+    if (!quote || !legOk(quote)) return null;
     return {
-      from: place,
+      city: place,
       quote,
       totalUsd: Math.round(quote.price * party),
     };
@@ -41,6 +51,8 @@ export async function findReturns(p: ReturnParams, provider?: FlightProvider, de
   };
 }
 
+const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
 export function parseReturnParams(raw: Record<string, unknown>, today = new Date()): ReturnParams {
   const int = (v: unknown, min: number, max: number, def: number) => {
     const n = Math.round(Number(v));
@@ -50,9 +62,13 @@ export function parseReturnParams(raw: Record<string, unknown>, today = new Date
   const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
   const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) && raw.date >= todayStr ? raw.date : todayStr;
   const to = String(raw.to ?? 'tlv');
+  const ret = typeof raw.returnDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.returnDate) ? raw.returnDate : undefined;
+  const returnDate = ret && ret >= date ? ret : raw.direction === 'both' ? addDays(date, 7) : undefined;
   return {
     to: findOrigin(to) ? to : 'tlv',
+    direction: raw.direction === 'from' || raw.direction === 'both' ? raw.direction : 'to',
     date,
+    returnDate,
     directOnly: raw.directOnly === undefined ? true : raw.directOnly === true || raw.directOnly === 'true',
     adults: int(raw.adults, 1, 12, 1),
     children: int(raw.children, 0, 12, 0),

@@ -1,4 +1,4 @@
-import { DEFAULT_DEPARTURES, type DepartureCity, type Localized } from '@tripbudget/core';
+import { DEFAULT_DEPARTURES, type DepartureCity, type FlightDirection, type Localized } from '@tripbudget/core';
 
 /**
  * Travelpayouts reference data (routes, airports, cities, countries, airlines), used to
@@ -66,15 +66,24 @@ function directory(): Promise<Directory> {
   return cache.dir;
 }
 
-/** Every city with a scheduled non-stop route into `homeCity` (IATA city code). */
-export async function directDepartures(homeCity: string): Promise<DepartureCity[] | null> {
+/** Every city with a scheduled non-stop route into ('to') or out of ('from') `homeCity` (IATA city code). */
+export async function directCities(homeCity: string, direction: FlightDirection): Promise<DepartureCity[] | null> {
+  if (direction === 'both') {
+    // cities with non-stop flights both ways
+    const [out, back] = await Promise.all([directCities(homeCity, 'from'), directCities(homeCity, 'to')]);
+    if (!out || !back) return out ?? back;
+    const backCodes = new Set(back.map((c) => c.iata));
+    return out.filter((c) => backCodes.has(c.iata));
+  }
   try {
     const d = await directory();
     const cityOf = (airport: string) => d.airportCity.get(airport) ?? airport;
     const codes = new Set<string>();
     for (const r of d.routes) {
-      if (r.transfers === 0 && cityOf(r.arrival_airport_iata) === homeCity) {
-        const c = cityOf(r.departure_airport_iata);
+      if (r.transfers !== 0) continue;
+      const [here, there] = direction === 'to' ? [r.arrival_airport_iata, r.departure_airport_iata] : [r.departure_airport_iata, r.arrival_airport_iata];
+      if (cityOf(here) === homeCity) {
+        const c = cityOf(there);
         if (c !== homeCity) codes.add(c);
       }
     }
@@ -92,9 +101,9 @@ export async function directDepartures(homeCity: string): Promise<DepartureCity[
   }
 }
 
-/** Departure list for the return search: all direct-route cities, plus our own destinations when connections are allowed. */
-export async function departuresFor(homeCity: string, directOnly: boolean): Promise<DepartureCity[]> {
-  const direct = await directDepartures(homeCity);
+/** Cities to check: all direct-route cities, plus our own destinations when connections are allowed. */
+export async function citiesFor(homeCity: string, direction: FlightDirection, directOnly: boolean): Promise<DepartureCity[]> {
+  const direct = await directCities(homeCity, direction);
   if (!direct?.length) return DEFAULT_DEPARTURES;
   return directOnly ? direct : [...direct, ...DEFAULT_DEPARTURES];
 }

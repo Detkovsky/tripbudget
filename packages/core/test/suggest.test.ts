@@ -128,11 +128,11 @@ describe('return flights', () => {
       })) as unknown as typeof fetch,
     });
     const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-03-10' }, today), provider);
-    const rome = r.options.find((o) => o.from.iata === 'ROM')!;
+    const rome = r.options.find((o) => o.city.iata === 'ROM')!;
     expect(rome.quote).toMatchObject({ price: 99, source: 'travelpayouts', airline: 'LY', flightNumber: '382' });
     expect(rome.quote.bookingUrl).toContain('marker=626420');
     // only routes the API actually returned; the one-stop Lisbon fare is dropped by the direct filter; cheapest first
-    expect(r.options.map((o) => o.from.iata)).toEqual(['ROM', 'PFO']);
+    expect(r.options.map((o) => o.city.iata)).toEqual(['ROM', 'PFO']);
     expect(r.priceSource).toBe('travelpayouts');
   });
 });
@@ -167,7 +167,7 @@ describe('nearby dates', () => {
       { iata: 'LCA', city: { ru: 'Ларнака', en: 'Larnaca' }, country: { ru: 'Кипр', en: 'Cyprus' }, iso2: 'CY' },
       { iata: 'TLV', city: { ru: 'Тель-Авив', en: 'Tel Aviv' }, country: { ru: 'Израиль', en: 'Israel' }, iso2: 'IL' },
     ]);
-    expect(r.options.map((o) => o.from.iata)).toEqual(['LCA']);
+    expect(r.options.map((o) => o.city.iata)).toEqual(['LCA']);
     expect(r.options[0].quote.dateShift).toBe(0);
   });
 });
@@ -177,5 +177,53 @@ describe('google flights links', () => {
     // same bytes the server-side recon request used, which Google accepted as ROM → TLV, 22 Apr, non-stop
     expect(googleFlightsTfs({ from: 'ROM', to: 'TLV', date: '2027-04-22', adults: 1, maxStops: 0 })).toBe('GhwSCjIwMjctMDQtMjIoAGoFEgNST01yBRIDVExWQAFIAZgBAg==');
     expect(googleFlightsUrl({ from: 'ROM', to: 'TLV', date: '2027-04-22', adults: 1 }, 'ru')).toMatch(/^https:\/\/www\.google\.com\/travel\/flights\?tfs=.+&hl=ru&curr=USD$/);
+  });
+});
+
+describe('flights out of the home city', () => {
+  it('asks for home → city when direction is from', async () => {
+    const asked: string[] = [];
+    const provider = travelpayoutsProvider({
+      token: 't',
+      fetchImpl: (async (url: string) => {
+        const u = new URL(String(url));
+        asked.push(`${u.searchParams.get('origin')}-${u.searchParams.get('destination')}`);
+        return { ok: true, json: async () => ({ data: [{ price: 55, transfers: 0, departure_at: '2027-04-22T07:00:00+03:00' }] }) };
+      }) as unknown as typeof fetch,
+    });
+    const r = await findReturns(parseReturnParams({ to: 'tlv', direction: 'from', date: '2027-04-22' }, new Date(2026, 11, 27)), provider, [
+      { iata: 'LCA', city: { ru: 'Ларнака', en: 'Larnaca' }, country: { ru: 'Кипр', en: 'Cyprus' }, iso2: 'CY' },
+    ]);
+    expect(asked[0]).toBe('TLV-LCA');
+    expect(r.options[0].city.iata).toBe('LCA');
+  });
+});
+
+describe('round trips', () => {
+  const today = new Date(2026, 11, 27);
+  const fake = (prices: Record<string, number>) =>
+    travelpayoutsProvider({
+      token: 't',
+      fetchImpl: (async (url: string) => {
+        const u = new URL(String(url));
+        const k = `${u.searchParams.get('origin')}-${u.searchParams.get('destination')}`;
+        const day = u.searchParams.get('departure_at')!;
+        return { ok: true, json: async () => (k in prices ? { data: [{ price: prices[k], transfers: 0, departure_at: `${day.length === 10 ? day : day + '-15'}T08:00:00+02:00` }] } : { data: [] }) };
+      }) as unknown as typeof fetch,
+    });
+  const cities = [
+    { iata: 'LCA', city: { ru: 'Ларнака', en: 'Larnaca' }, country: { ru: 'Кипр', en: 'Cyprus' }, iso2: 'CY' },
+    { iata: 'ATH', city: { ru: 'Афины', en: 'Athens' }, country: { ru: 'Греция', en: 'Greece' }, iso2: 'GR' },
+    { iata: 'ROM', city: { ru: 'Рим', en: 'Rome' }, country: { ru: 'Италия', en: 'Italy' }, iso2: 'IT' },
+  ];
+  it('pairs the cheapest direct flight out with the cheapest back and sums them', async () => {
+    const p = parseReturnParams({ to: 'tlv', direction: 'both', date: '2027-04-15', returnDate: '2027-04-22', adults: 2 }, today);
+    const r = await findReturns(p, fake({ 'TLV-LCA': 40, 'LCA-TLV': 45, 'TLV-ATH': 30, 'ATH-TLV': 90, 'TLV-ROM': 70 }), cities);
+    // Rome has no flight back, so it is dropped
+    expect(r.options.map((o) => [o.city.iata, o.totalUsd])).toEqual([['LCA', 170], ['ATH', 240]]);
+    expect(r.options[0].back?.price).toBe(45);
+  });
+  it('defaults the return to a week later', () => {
+    expect(parseReturnParams({ direction: 'both', date: '2027-04-15' }, today).returnDate).toBe('2027-04-22');
   });
 });

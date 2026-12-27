@@ -51,7 +51,7 @@ type Dict = {
   noteLive: string;
   party: (a: number, c: number, i: number, d: number, m: string) => string;
   error: string;
-  tabs: { trip: string; flights: string; ret: string };
+  tabs: { trip: string; flights: string; rt: string; ret: string };
   budgetFlights: string;
   daysFlights: string;
   flightsLead: string;
@@ -72,6 +72,17 @@ type Dict = {
   retPassengers: string;
   retShift: (d: string) => string;
   retChecked: (n: number) => string;
+  retShiftShort: string;
+  rtTitle: (city: string, out: string, back: string) => string;
+  rtLead: string;
+  rtOut: string;
+  rtBack: string;
+  rtThere: string;
+  rtReturn: string;
+  rtBookOut: string;
+  rtBookBack: string;
+  rtChecked: (n: number) => string;
+  rtNote: string;
 };
 
 const ru: Dict = {
@@ -122,7 +133,7 @@ const ru: Dict = {
   noteLive: 'Цены на перелёты взяты из кэша Aviasales и могут измениться; расходы на месте — средние по направлению.',
   party: (a, c, i, d, m) => `${a} взр.${c ? ` · ${c} дет.` : ''}${i ? ` · ${i} млад.` : ''} · ${d} дн. · ${m.toLowerCase()}`,
   error: 'Не удалось посчитать. Попробуйте ещё раз.',
-  tabs: { trip: 'Поездка целиком', flights: 'Только билеты', ret: 'Обратный билет' },
+  tabs: { trip: 'Поездка целиком', flights: 'Только билеты', rt: 'Туда и обратно', ret: 'Обратный билет' },
   budgetFlights: 'Бюджет на билеты, $',
   daysFlights: 'Дней между рейсами',
   flightsLead: 'Считаем только перелёт туда и обратно на всех, без расходов на месте.',
@@ -143,6 +154,17 @@ const ru: Dict = {
   retPassengers: 'Пассажиры',
   retShift: (d) => `· ${d}, ближайшая дата`,
   retChecked: (n) => `Проверено городов с рейсами сюда: ${n}.`,
+  retShiftShort: 'ближайшая дата',
+  rtTitle: (c, o, b) => `Туда и обратно из ${c}: ${o} – ${b}`,
+  rtLead: 'Все направления, куда есть прямые рейсы туда и обратно. По каждому — самый дешёвый рейс туда и самый дешёвый обратно, сумма на всех.',
+  rtOut: 'Туда',
+  rtBack: 'Обратно',
+  rtThere: 'Туда',
+  rtReturn: 'Обратно',
+  rtBookOut: 'Билет туда',
+  rtBookBack: 'Билет обратно',
+  rtChecked: (n) => `Проверено направлений с прямыми рейсами в обе стороны: ${n}.`,
+  rtNote: 'Рейсы туда и обратно — два отдельных билета в одну сторону, часто у разных авиакомпаний.',
 };
 
 const en: Dict = {
@@ -193,7 +215,7 @@ const en: Dict = {
   noteLive: 'Flight prices come from Aviasales’ cache and may change; ground costs are destination averages.',
   party: (a, c, i, d, m) => `${a} adult${a === 1 ? '' : 's'}${c ? ` · ${c} kid${c === 1 ? '' : 's'}` : ''}${i ? ` · ${i} infant${i === 1 ? '' : 's'}` : ''} · ${d} days · ${m}`,
   error: 'Couldn’t calculate. Please try again.',
-  tabs: { trip: 'Whole trip', flights: 'Flights only', ret: 'Flight back' },
+  tabs: { trip: 'Whole trip', flights: 'Flights only', rt: 'Round trips', ret: 'Flight back' },
   budgetFlights: 'Flight budget, $',
   daysFlights: 'Days between flights',
   flightsLead: 'Round-trip airfare for everyone, nothing on the ground.',
@@ -214,6 +236,17 @@ const en: Dict = {
   retPassengers: 'Passengers',
   retShift: (d) => `· ${d}, nearest date`,
   retChecked: (n) => `Checked ${n} cities with flights here.`,
+  retShiftShort: 'nearest date',
+  rtTitle: (c, o, b) => `Round trips from ${c}: ${o} – ${b}`,
+  rtLead: 'Every destination with non-stop flights both ways. For each, the cheapest flight out and the cheapest back, totalled for everyone.',
+  rtOut: 'Out',
+  rtBack: 'Back',
+  rtThere: 'Out',
+  rtReturn: 'Back',
+  rtBookOut: 'Flight out',
+  rtBookBack: 'Flight back',
+  rtChecked: (n) => `Checked ${n} destinations with non-stop flights both ways.`,
+  rtNote: 'Out and back are two separate one-way tickets, often on different airlines.',
 };
 
 export const DICTS: Record<Locale, Dict> = { ru, en };

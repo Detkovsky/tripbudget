@@ -107,11 +107,17 @@ export interface FlightProvider {
   oneWay?(fromIata: string, toIata: string, date: string, directOnly: boolean): Promise<OneWayQuote | null>;
 }
 
+/** 'to' — flights into the home city (the way back); 'from' — out of it; 'both' — out and back */
+export type FlightDirection = 'to' | 'from' | 'both';
+
 export interface ReturnParams {
-  /** origin id from ORIGINS: where the traveller flies back to */
+  /** origin id from ORIGINS: the home city */
   to: string;
-  /** YYYY-MM-DD */
+  direction: FlightDirection;
+  /** YYYY-MM-DD; for 'both', the outbound date */
   date: string;
+  /** YYYY-MM-DD; return date for 'both' */
+  returnDate?: string;
   directOnly: boolean;
   adults: number;
   children: number;
@@ -127,12 +133,15 @@ export interface DepartureCity {
 }
 
 export interface ReturnOption {
-  /** where the flight leaves from */
-  from: DepartureCity;
+  /** the other end of the flight: where it leaves from ('to') or where it goes ('from') */
+  city: DepartureCity;
   /** airline name for quote.airline, when known */
   airlineName?: string;
+  /** outbound flight (or the only flight for one-way searches) */
   quote: OneWayQuote;
-  /** whole party, USD */
+  /** return flight, for 'both' */
+  back?: OneWayQuote;
+  /** whole party, USD, both legs for 'both' */
   totalUsd: number;
 }
 

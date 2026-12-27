@@ -113,3 +113,10 @@ input[type=date] { width: 100%; min-height: 44px; border: 1px solid var(--line);
 .gf { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; }
 .flights .links { grid-column: auto; }
 @media (max-width: 600px) { .flights .links { grid-column: 1 / -1; } }
+.flights .legs { display: grid; gap: 6px; }
+.flights.rt li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; }
+.flights.rt .links { grid-column: 1 / -1; }
+@media (max-width: 600px) {
+  .flights.rt li { grid-template-columns: minmax(0, 1fr) auto; }
+  .flights.rt .legs { grid-column: 1 / -1; grid-row: 2; }
+}

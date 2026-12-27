@@ -1,5 +1,5 @@
 import { findOrigin, findReturns, parseReturnParams } from '@tripbudget/core';
-import { airlineName, departuresFor } from '@/lib/directory';
+import { airlineName, citiesFor } from '@/lib/directory';
 import { provider } from '@/lib/provider';
 
 export const maxDuration = 60;
@@ -7,7 +7,7 @@ export const maxDuration = 60;
 async function run(raw: Record<string, unknown>) {
   const params = parseReturnParams(raw);
   const home = findOrigin(params.to)!;
-  const departures = await departuresFor(home.iata, params.directOnly);
+  const departures = await citiesFor(home.iata, params.direction, params.directOnly);
   const result = await findReturns(params, provider(), departures);
   for (const o of result.options) o.airlineName = await airlineName(o.quote.airline);
   return Response.json({ params, checked: departures.length, ...result });
