@@ -18,7 +18,17 @@ const plusDays = (iso: string, n: number) => {
  * direction 'to' — one-way flights into the home city from everywhere ("flight back");
  * direction 'both' — for every city with non-stop flights both ways, the cheapest out and back.
  */
-export default function ReturnFinder({ locale, origins, direction = 'to' }: { locale: Locale; origins: { id: string; iata: string; name: string }[]; direction?: Direction }) {
+export default function ReturnFinder({
+  locale,
+  origins,
+  direction = 'to',
+  onDirection,
+}: {
+  locale: Locale;
+  origins: { id: string; iata: string; name: string }[];
+  direction?: Direction;
+  onDirection?: (d: Direction) => void;
+}) {
   const t = DICTS[locale];
   const both = direction === 'both';
   const out = direction !== 'to';
@@ -112,6 +122,16 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
   return (
     <main className="wrap grid">
       <form onSubmit={(e) => e.preventDefault()} noValidate>
+        {onDirection && (
+          <label className="f">
+            {t.dirLabel}
+            <select id="rdir" value={direction} onChange={(e) => onDirection(e.target.value as Direction)}>
+              <option value="from">{t.dirFrom}</option>
+              <option value="to">{t.dirTo}</option>
+              <option value="both">{t.dirBoth}</option>
+            </select>
+          </label>
+        )}
         <p className="hint">{both ? t.rtLead : out ? t.fromLead : t.retLead}</p>
         <label className="f">
           {out ? t.from : t.retTo}
