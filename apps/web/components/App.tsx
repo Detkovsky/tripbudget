@@ -6,9 +6,9 @@ import { DICTS } from '@/lib/i18n';
 import Planner from './Planner';
 import ReturnFinder from './ReturnFinder';
 
-type Tab = 'trip' | 'flights' | 'rt' | 'ret';
-const HASH: Record<Tab, string> = { trip: '', flights: 'flights', rt: 'roundtrip', ret: 'return' };
-const fromHash = (h: string): Tab => (h === '#flights' ? 'flights' : h === '#return' ? 'ret' : h === '#roundtrip' ? 'rt' : 'trip');
+type Tab = 'trip' | 'flights' | 'from' | 'rt' | 'ret';
+const HASH: Record<Tab, string> = { trip: '', flights: 'flights', from: 'from', rt: 'roundtrip', ret: 'return' };
+const fromHash = (h: string): Tab => (h === '#flights' ? 'flights' : h === '#return' ? 'ret' : h === '#roundtrip' ? 'rt' : h === '#from' ? 'from' : 'trip');
 
 export default function App(props: { locale: Locale; countries: { iso2: string; name: string }[]; origins: { id: string; iata: string; name: string }[] }) {
   const t = DICTS[props.locale];
@@ -30,15 +30,15 @@ export default function App(props: { locale: Locale; countries: { iso2: string; 
     <div className="band">
       <div className="wrap">
         <div className="tabs" role="tablist">
-          {(['trip', 'flights', 'rt', 'ret'] as Tab[]).map((k) => (
+          {(['trip', 'flights', 'from', 'rt', 'ret'] as Tab[]).map((k) => (
             <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} onClick={() => go(k)}>
               {t.tabs[k]}
             </button>
           ))}
         </div>
       </div>
-      {tab === 'ret' || tab === 'rt' ? (
-        <ReturnFinder key={tab} locale={props.locale} origins={props.origins} direction={tab === 'rt' ? 'both' : 'to'} />
+      {tab === 'ret' || tab === 'rt' || tab === 'from' ? (
+        <ReturnFinder key={tab} locale={props.locale} origins={props.origins} direction={tab === 'rt' ? 'both' : tab === 'from' ? 'from' : 'to'} />
       ) : (
         <Planner {...props} mode={tab === 'flights' ? 'flights' : 'trip'} />
       )}

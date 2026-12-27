@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { googleFlightsUrl, type Locale, type OneWayQuote, type ReturnResult } from '@tripbudget/core';
 import { DICTS } from '@/lib/i18n';
 
-type Direction = 'to' | 'both';
+type Direction = 'to' | 'from' | 'both';
 type Form = { to: string; date: string; returnDate: string; directOnly: boolean; adults: number; children: number; infants: number };
 const pad = (n: number) => String(n).padStart(2, '0');
 const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -21,7 +21,8 @@ const plusDays = (iso: string, n: number) => {
 export default function ReturnFinder({ locale, origins, direction = 'to' }: { locale: Locale; origins: { id: string; iata: string; name: string }[]; direction?: Direction }) {
   const t = DICTS[locale];
   const both = direction === 'both';
-  const KEY = both ? 'tb-roundtrip-v1' : 'tb-return-v1';
+  const out = direction !== 'to';
+  const KEY = both ? 'tb-roundtrip-v1' : out ? 'tb-from-v1' : 'tb-return-v1';
   const tag = locale === 'ru' ? 'ru-RU' : 'en-GB';
   const usd = (n: number) => '$' + Math.round(n).toLocaleString(tag);
   const today = localDate(new Date());
@@ -84,7 +85,11 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
   const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(tag, { day: 'numeric', month: 'short' });
   const time = (iso?: string) => (iso && iso.length >= 16 ? iso.slice(11, 16) : '');
   const dur = (m?: number) => (m ? `${Math.floor(m / 60)}:${pad(m % 60)}` : '');
-  const title = both ? t.rtTitle(homeName, shortDate(form.date), shortDate(form.returnDate)) : t.retTitle(homeName, longDate(form.date));
+  const title = both
+    ? t.rtTitle(homeName, shortDate(form.date), shortDate(form.returnDate))
+    : out
+      ? t.fromTitle(homeName, longDate(form.date))
+      : t.retTitle(homeName, longDate(form.date));
 
   const legView = (q: OneWayQuote, label?: string) => (
     <div className="fm">
@@ -107,9 +112,9 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
   return (
     <main className="wrap grid">
       <form onSubmit={(e) => e.preventDefault()} noValidate>
-        <p className="hint">{both ? t.rtLead : t.retLead}</p>
+        <p className="hint">{both ? t.rtLead : out ? t.fromLead : t.retLead}</p>
         <label className="f">
-          {both ? t.from : t.retTo}
+          {out ? t.from : t.retTo}
           <select id="rto" value={form.to} onChange={(e) => set('to', e.target.value)}>
             {origins.map((o) => (
               <option key={o.id} value={o.id}>
@@ -163,13 +168,13 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
         {result && result.options.length > 0 && (
           <ol className={'flights' + (both ? ' rt' : '') + (loading ? ' dim' : '')}>
             {result.options.map((o, i) => {
-              const out = o.quote;
+              const first = o.quote;
               const back = o.back;
               const gf = googleFlightsUrl(
                 {
-                  from: both ? homeIata : o.city.iata,
-                  to: both ? o.city.iata : homeIata,
-                  date: out.date ?? form.date,
+                  from: out ? homeIata : o.city.iata,
+                  to: out ? o.city.iata : homeIata,
+                  date: first.date ?? form.date,
                   returnDate: both ? back?.date ?? form.returnDate : undefined,
                   adults: form.adults,
                   children: form.children,
@@ -188,34 +193,34 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
                   </div>
                   {both ? (
                     <div className="legs">
-                      {legView(out, t.rtThere)}
+                      {legView(first, t.rtThere)}
                       {back && legView(back, t.rtReturn)}
                     </div>
                   ) : (
                     <div className="fm">
                       <span>
-                        {time(out.departAt)}
-                        {out.dateShift ? <em className="shift"> {t.retShift(shortDate(out.date!))}</em> : null}
+                        {time(first.departAt)}
+                        {first.dateShift ? <em className="shift"> {t.retShift(shortDate(first.date!))}</em> : null}
                       </span>
-                      {out.airline && (
+                      {first.airline && (
                         <span className="hint">
-                          {o.airlineName ?? out.airline} {out.airline}
-                          {out.flightNumber ? `\u00a0${out.flightNumber}` : ''}
-                          {out.durationMin ? ` · ${dur(out.durationMin)}` : ''}
+                          {o.airlineName ?? first.airline} {first.airline}
+                          {first.flightNumber ? `\u00a0${first.flightNumber}` : ''}
+                          {first.durationMin ? ` · ${dur(first.durationMin)}` : ''}
                         </span>
                       )}
-                      <span className="hint">{out.stops ? t.stopsN(out.stops) : t.direct}</span>
+                      <span className="hint">{first.stops ? t.stopsN(first.stops) : t.direct}</span>
                     </div>
                   )}
                   <div className="fp">
                     <b>{usd(o.totalUsd)}</b>
                     <span className="hint">
-                      {both ? `${usd((out.price + (back?.price ?? 0)))} ${t.perAdult}` : `${usd(out.price)} ${t.perAdult}`}
+                      {both ? `${usd((first.price + (back?.price ?? 0)))} ${t.perAdult}` : `${usd(first.price)} ${t.perAdult}`}
                     </span>
                   </div>
                   <div className="links">
-                    {out.bookingUrl && (
-                      <a className="cta sm" href={out.bookingUrl} target="_blank" rel="noopener sponsored">
+                    {first.bookingUrl && (
+                      <a className="cta sm" href={first.bookingUrl} target="_blank" rel="noopener sponsored">
                         {both ? t.rtBookOut : t.book}
                       </a>
                     )}
@@ -235,7 +240,7 @@ export default function ReturnFinder({ locale, origins, direction = 'to' }: { lo
         )}
         {result?.priceSource === 'travelpayouts' && (
           <p className="note">
-            {result.checked ? `${(both ? t.rtChecked : t.retChecked)(result.checked)} ` : ''}
+            {result.checked ? `${(both ? t.rtChecked : out ? t.fromChecked : t.retChecked)(result.checked)} ` : ''}
             {t.retLive}
             {both ? ` ${t.rtNote}` : ''}
           </p>
