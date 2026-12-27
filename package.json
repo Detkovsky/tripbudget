@@ -1,0 +1,12 @@
+{
+  "name": "tripbudget",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @tripbudget/web",
+    "build": "npm run build -w @tripbudget/web",
+    "start": "npm run start -w @tripbudget/web",
+    "test": "npm test -w @tripbudget/core",
+    "typecheck": "tsc -p packages/core && tsc -p apps/web --noEmit"
+  }
+}

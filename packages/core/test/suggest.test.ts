@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { DESTINATIONS, ORIGINS, bestPassport, parseParams, suggest, travelpayoutsProvider, estimateFlight } from '../src';
+
+const base = parseParams({ budgetUsd: 6000, days: 8, origin: 'tlv', month: 4, adults: 2, children: 2, interests: ['nature', 'architecture'] }, new Date(2026, 11, 27));
+const d = (iso: string) => DESTINATIONS.find((x) => x.iso2 === iso)!;
+
+describe('parseParams', () => {
+  it('clamps and sanitises untrusted input', () => {
+    const p = parseParams({ budgetUsd: '-5', adults: 99, origin: 'xxx', interests: 'nature,hack', passports: ['RU', 'ZZ'], visited: ['ge', 'bad1'] });
+    expect(p.budgetUsd).toBe(100);
+    expect(p.adults).toBe(12);
+    expect(p.origin).toBe('tlv');
+    expect(p.interests).toEqual(['nature']);
+    expect(p.passports).toEqual(['RU']);
+    expect(p.visited).toEqual(['GE']);
+  });
+  it('rolls the year forward for a month that already passed', () => {
+    expect(parseParams({ month: 2 }, new Date(2026, 11, 27)).year).toBe(2027);
+  });
+});
+
+describe('visa', () => {
+  it('picks the easier passport for dual citizens', () => {
+    expect(bestPassport(d('ID'), ['IL', 'RU'])).toEqual({ passport: 'RU', visa: 'eta' });
+    expect(bestPassport(d('IT'), ['IL', 'RU'])).toEqual({ passport: 'IL', visa: 'free' });
+  });
+  it('drops destinations closed to the only passport', async () => {
+    const r = await suggest({ ...base, passports: ['IL'], visaTolerance: 2, budgetUsd: 100000 });
+    expect(r.fits.concat(r.overBudget).some((s) => s.destination.iso2 === 'MV')).toBe(false);
+    expect(r.excluded.banned).toBeGreaterThan(0);
+  });
+});
+
+describe('suggest', () => {
+  it('keeps every result within budget and sorted by score', async () => {
+    const r = await suggest(base);
+    expect(r.fits.length).toBeGreaterThan(0);
+    for (const s of r.fits) expect(s.totalUsd).toBeLessThanOrEqual(base.budgetUsd);
+    const scores = r.fits.map((s) => s.score);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
+  });
+  it('hides visited countries when onlyNew is on, and counts them', async () => {
+    const r = await suggest({ ...base, visited: ['GE', 'CY'], onlyNew: true });
+    expect(r.fits.some((s) => ['GE', 'CY'].includes(s.destination.iso2))).toBe(false);
+    expect(r.excluded.visited).toBe(2);
+  });
+  it('respects direct-only', async () => {
+    const r = await suggest({ ...base, maxStops: 0, budgetUsd: 100000 });
+    for (const s of [...r.fits, ...r.overBudget]) expect(s.flight.stops).toBe(0);
+  });
+  it('never labels a discounted connecting fare as direct', async () => {
+    const r = await suggest({ ...base, maxStops: 2, budgetUsd: 100000 });
+    for (const s of [...r.fits, ...r.overBudget]) if (s.cheaperWithStops) expect(s.flight.stops).toBeGreaterThan(0);
+  });
+  it('adds a connection from restricted origins to Europe', () => {
+    const mow = ORIGINS.find((o) => o.id === 'mow')!;
+    expect(estimateFlight(mow, d('IT')).stops).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('travelpayouts provider', () => {
+  const fakeFetch = (data: unknown, ok = true) =>
+    (async () => ({ ok, json: async () => data }) as Response) as unknown as typeof fetch;
+
+  it('uses the cheapest fare within the stop limit and builds a marked link', async () => {
+    const provider = travelpayoutsProvider({
+      token: 't',
+      marker: '12345',
+      fetchImpl: fakeFetch({
+        success: true,
+        data: [
+          { price: 150, transfers: 2, return_transfers: 1, link: '/search/A' },
+          { price: 210, transfers: 0, return_transfers: 1, departure_at: '2027-05-03T08:00:00+03:00', return_at: '2027-05-11T10:00:00+02:00', link: '/search/TLV0305ROM1105?t=x' },
+        ],
+      }),
+    });
+    const r = await suggest({ ...base, budgetUsd: 100000 }, provider, [d('IT')]);
+    const s = r.fits[0];
+    expect(s.flight.source).toBe('travelpayouts');
+    expect(s.flight.pricePerAdult).toBe(210);
+    expect(s.flight.departDate).toBe('2027-05-03');
+    expect(s.flight.bookingUrl).toContain('marker=12345');
+    expect(r.priceSource).toBe('travelpayouts');
+  });
+
+  it('falls back to the estimate when the API has nothing or fails', async () => {
+    const empty = travelpayoutsProvider({ token: 't', fetchImpl: fakeFetch({ data: [] }) });
+    const down = travelpayoutsProvider({ token: 't', fetchImpl: fakeFetch({}, false) });
+    for (const p of [empty, down]) {
+      const r = await suggest({ ...base, budgetUsd: 100000 }, p, [d('IT')]);
+      expect(r.fits[0].flight.source).toBe('estimate');
+    }
+  });
+});
