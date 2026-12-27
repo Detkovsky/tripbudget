@@ -1,31 +1,26 @@
 import { CITIES, PLACES, findOrigin } from './data';
-import { estimateOneWay } from './providers/estimate';
 import { CHILD_FARE, INFANT_FARE, pool } from './suggest';
-import type { FlightProvider, OneWayQuote, ReturnParams, ReturnResult } from './types';
-
-const ORIGIN_COUNTRY: Record<string, string> = { tlv: 'IL', mow: 'RU', led: 'RU', lon: 'GB', ber: 'DE' };
+import type { FlightProvider, ReturnParams, ReturnResult } from './types';
 
 /**
  * "How do I get back?" — cheapest one-way flights on a given date from every known
  * departure point to the traveller's home city, cheapest first.
+ *
+ * Only real fares are listed. A distance estimate can't tell whether a route is flown at
+ * all (e.g. there are no flights from Amman or Cairo to Tel Aviv), so without a live
+ * provider the result is empty and marked 'unavailable'.
  */
 export async function findReturns(p: ReturnParams, provider?: FlightProvider): Promise<ReturnResult> {
   const home = findOrigin(p.to);
   if (!home) throw new Error(`Unknown return point: ${p.to}`);
-  const homeEnd = { ...home, iso2: ORIGIN_COUNTRY[home.id], region: undefined };
+  if (!provider?.oneWay) return { options: [], priceSource: 'unavailable' };
+  const oneWay = provider.oneWay.bind(provider);
   const party = p.adults + CHILD_FARE * p.children + INFANT_FARE * p.infants;
   const places = PLACES.filter((x) => x.iata !== home.iata && !(home.iata === 'MOW' && x.iata === 'LED') && !(home.iata === 'LED' && x.iata === 'MOW'));
-  const sources = new Set<OneWayQuote['source']>();
 
   const options = await pool(places, 8, async (place) => {
-    let quote: OneWayQuote | null = provider?.oneWay ? await provider.oneWay(place.iata, home.iata, p.date, p.directOnly) : null;
-    if (!quote) {
-      const est = estimateOneWay(place, homeEnd);
-      if (p.directOnly && est.stops > 0) return null;
-      quote = est;
-    }
-    if (p.directOnly && quote.stops > 0) return null;
-    sources.add(quote.source);
+    const quote = await oneWay(place.iata, home.iata, p.date, p.directOnly);
+    if (!quote || (p.directOnly && quote.stops > 0)) return null;
     return {
       from: { iata: place.iata, city: CITIES[place.iata] ?? { ru: place.iata, en: place.iata }, country: place.country, iso2: place.iso2 },
       quote,
@@ -35,7 +30,7 @@ export async function findReturns(p: ReturnParams, provider?: FlightProvider): P
 
   return {
     options: options.filter((o): o is NonNullable<typeof o> => !!o).sort((a, b) => a.totalUsd - b.totalUsd),
-    priceSource: sources.size > 1 ? 'mixed' : sources.has('travelpayouts') ? 'travelpayouts' : 'estimate',
+    priceSource: 'travelpayouts',
   };
 }
 

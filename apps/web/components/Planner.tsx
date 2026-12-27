@@ -164,7 +164,7 @@ export default function Planner({
           ))}
           {s.seasonScore === 1 && <span>{t.bestSeason}</span>}
           {s.seasonScore === 0 && <span className="g">{t.offSeason}</span>}
-          <span className="g">{s.flight.stops ? t.stopsN(s.flight.stops) : t.direct}</span>
+          <span className="g">{s.flight.source === 'estimate' ? t.stopsUnknown : s.flight.stops ? t.stopsN(s.flight.stops) : t.direct}</span>
           <span className="g">
             {t.visa[s.visa]} · {t.passportShort[s.passport]}
           </span>

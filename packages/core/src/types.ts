@@ -124,7 +124,8 @@ export interface ReturnOption {
 
 export interface ReturnResult {
   options: ReturnOption[];
-  priceSource: 'estimate' | 'travelpayouts' | 'mixed';
+  /** 'unavailable' — no live fare source configured, so nothing is listed */
+  priceSource: 'travelpayouts' | 'unavailable';
 }
 
 export interface Suggestion {

@@ -113,7 +113,8 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
           <span className="hint">{loading ? t.loading : ''}</span>
         </div>
         {error && <div className="empty">{t.error}</div>}
-        {result && !result.options.length && <div className="empty">{t.retNone}</div>}
+        {result?.priceSource === 'unavailable' && <div className="empty">{t.retUnavailable}</div>}
+        {result?.priceSource === 'travelpayouts' && !result.options.length && <div className="empty">{t.retNone}</div>}
         {result && result.options.length > 0 && (
           <ol className={'flights' + (loading ? ' dim' : '')}>
             {result.options.map((o, i) => (
@@ -150,7 +151,7 @@ export default function ReturnFinder({ locale, origins }: { locale: Locale; orig
             ))}
           </ol>
         )}
-        {result && <p className="note">{result.priceSource === 'estimate' ? t.retEstimate : t.retLive}</p>}
+        {result?.priceSource === 'travelpayouts' && <p className="note">{t.retLive}</p>}
       </section>
     </main>
   );

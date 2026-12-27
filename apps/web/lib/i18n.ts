@@ -65,7 +65,8 @@ type Dict = {
   retDepart: string;
   retAirline: string;
   retTotal: string;
-  retEstimate: string;
+  retUnavailable: string;
+  stopsUnknown: string;
   retLive: string;
   retLead: string;
   retPassengers: string;
@@ -115,7 +116,7 @@ const ru: Dict = {
   loading: 'Считаем…',
   excluded: { visited: 'уже посещены', visa: 'не подходят по визам', banned: 'закрыты для выбранных паспортов', stops: 'слишком много пересадок', budget: 'намного дороже бюджета' },
   excludedPrefix: 'Отсеяно',
-  noteEstimate: 'Цены ориентировочные: перелёт оценивается по расстоянию, расходы на месте — по средним ценам направления.',
+  noteEstimate: 'Цены ориентировочные: перелёт оценивается по расстоянию, расходы на месте — по средним ценам направления. Наличие прямых рейсов и пересадки не проверены.',
   noteLive: 'Цены на перелёты взяты из кэша Aviasales и могут измениться; расходы на месте — средние по направлению.',
   party: (a, c, i, d, m) => `${a} взр.${c ? ` · ${c} дет.` : ''}${i ? ` · ${i} млад.` : ''} · ${d} дн. · ${m.toLowerCase()}`,
   error: 'Не удалось посчитать. Попробуйте ещё раз.',
@@ -133,7 +134,8 @@ const ru: Dict = {
   retDepart: 'Вылет',
   retAirline: 'Рейс',
   retTotal: 'На всех',
-  retEstimate: 'Пока без подключения к ценам Aviasales: цены оценены по расстоянию, рейсы и время появятся после подключения.',
+  retUnavailable: 'Здесь показываем только реальные рейсы, а подключение к ценам Aviasales ещё не включено. Оценки по расстоянию тут не годятся: они «находят» рейсы, которых нет, например Амман или Каир → Тель-Авив.',
+  stopsUnknown: 'маршрут не проверен',
   retLive: 'Самые дешёвые билеты на эту дату из кэша Aviasales за последние 48 часов; цена может измениться.',
   retLead: 'Выберите город, куда возвращаетесь, и дату. Покажем самые дешёвые рейсы туда из всех направлений, отсортированные по цене.',
   retPassengers: 'Пассажиры',
@@ -183,7 +185,7 @@ const en: Dict = {
   loading: 'Calculating…',
   excluded: { visited: 'already visited', visa: 'visa not acceptable', banned: 'closed to your passports', stops: 'too many connections', budget: 'far over budget' },
   excludedPrefix: 'Filtered out',
-  noteEstimate: 'Prices are estimates: flights from distance, ground costs from destination averages.',
+  noteEstimate: 'Prices are estimates: flights from distance, ground costs from destination averages. Direct routes and connections are not verified.',
   noteLive: 'Flight prices come from Aviasales’ cache and may change; ground costs are destination averages.',
   party: (a, c, i, d, m) => `${a} adult${a === 1 ? '' : 's'}${c ? ` · ${c} kid${c === 1 ? '' : 's'}` : ''}${i ? ` · ${i} infant${i === 1 ? '' : 's'}` : ''} · ${d} days · ${m}`,
   error: 'Couldn’t calculate. Please try again.',
@@ -201,7 +203,8 @@ const en: Dict = {
   retDepart: 'Departs',
   retAirline: 'Flight',
   retTotal: 'Everyone',
-  retEstimate: 'Not yet connected to Aviasales prices: fares are distance estimates; flights and times appear once connected.',
+  retUnavailable: 'This tab lists real flights only, and the Aviasales price feed isn’t connected yet. Distance estimates don’t work here: they “find” routes that don’t exist, such as Amman or Cairo → Tel Aviv.',
+  stopsUnknown: 'route not verified',
   retLive: 'Cheapest fares for this date from Aviasales’ cache of the last 48 hours; prices may change.',
   retLead: 'Pick the city you’re flying back to and a date. We list the cheapest flights there from every destination, cheapest first.',
   retPassengers: 'Passengers',

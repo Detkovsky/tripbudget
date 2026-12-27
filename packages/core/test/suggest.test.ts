@@ -105,13 +105,9 @@ describe('flights-only mode', () => {
 
 describe('return flights', () => {
   const today = new Date(2026, 11, 27);
-  it('lists direct flights home, cheapest first, never from home itself', async () => {
+  it('never invents flights without a live fare source', async () => {
     const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-03-10', adults: 2 }, today));
-    expect(r.options.length).toBeGreaterThan(5);
-    expect(r.options.some((o) => o.from.iata === 'TLV')).toBe(false);
-    for (const o of r.options) expect(o.quote.stops).toBe(0);
-    const totals = r.options.map((o) => o.totalUsd);
-    expect([...totals].sort((a, b) => a - b)).toEqual(totals);
+    expect(r).toEqual({ options: [], priceSource: 'unavailable' });
   });
   it('sanitises dates in the past', () => {
     expect(parseReturnParams({ date: '2020-01-01' }, today).date).toBe('2026-12-27');
@@ -122,13 +118,21 @@ describe('return flights', () => {
       marker: '626420',
       fetchImpl: (async (url: string) => ({
         ok: true,
-        json: async () => (String(url).includes('origin=ATH') || !String(url).includes('origin=ROM') ? { data: [] } : { data: [{ price: 99, transfers: 0, airline: 'LY', flight_number: 382, departure_at: '2027-03-10T11:20:00+01:00', link: '/search/ROM1003TLV1' }] }),
+        json: async () => {
+          const u = String(url);
+          if (u.includes('origin=ROM')) return { data: [{ price: 99, transfers: 0, airline: 'LY', flight_number: 382, departure_at: '2027-03-10T11:20:00+01:00', link: '/search/ROM1003TLV1' }] };
+          if (u.includes('origin=LIS')) return { data: [{ price: 80, transfers: 1 }] };
+          if (u.includes('origin=ATH') || u.includes('origin=PFO')) return { data: [{ price: 120, transfers: 0 }] };
+          return { data: [] };
+        },
       })) as unknown as typeof fetch,
     });
     const r = await findReturns(parseReturnParams({ to: 'tlv', date: '2027-03-10' }, today), provider);
     const rome = r.options.find((o) => o.from.iata === 'ROM')!;
     expect(rome.quote).toMatchObject({ price: 99, source: 'travelpayouts', airline: 'LY', flightNumber: '382' });
     expect(rome.quote.bookingUrl).toContain('marker=626420');
-    expect(r.priceSource).toBe('mixed');
+    // only routes the API actually returned; the one-stop Lisbon fare is dropped by the direct filter; cheapest first
+    expect(r.options.map((o) => o.from.iata)).toEqual(['ROM', 'PFO']);
+    expect(r.priceSource).toBe('travelpayouts');
   });
 });
